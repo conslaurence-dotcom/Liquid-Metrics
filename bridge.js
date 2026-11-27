@@ -14,7 +14,7 @@ try {
 } catch {}
 if (!KEY) { console.error("DEVICE_API_KEY is missing in .env"); process.exit(1); }
 
-const SERVER = "http://localhost:3000";
+const SERVER = "https://liquid-metrics.onrender.com";
 const BAUD = 9600;                               // must match Serial.begin() in the sketch
 const FORCED_PORT = process.env.COM_PORT || "";  // optional: set COM_PORT=COM3
 

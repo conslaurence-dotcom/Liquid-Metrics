@@ -244,8 +244,9 @@ label input.wide { width: 16em; }
 
   <script>
 /* Water Monitor - app logic
-   Accounts, readings and safety limits live on the server (see server.js).
-   The browser talks to it through the small api() helper below. */
+   Accounts and readings live on the server (see server.js).
+   Safety limits are fixed in this file (DEFAULT_LIMITS) and cannot be changed from the app.
+   The browser talks to the server through the small api() helper below. */
 
 // ===================== Settings =====================
 const REFRESH_SECONDS = 10;      // backup polling (live updates normally arrive instantly through /api/stream)
@@ -253,15 +254,16 @@ const STREAM_SILENCE_SECONDS = 12;          // server sends a heartbeat every 5 
 const DEFAULT_DEVICE_TIMEOUT_MS = 30000;    // used until the server tells us the real timeout
 const CACHE_KEY = "wm_cache";    // last good data, kept in this browser so the page still shows something offline
 
+// FIXED safety limits. To change them, edit this line.
 const DEFAULT_LIMITS = { phmin: 6.5, phmax: 8.5, tds: 500, ntu: 5, temp: 35 };
 
-// Fields shown in the admin "Safety limits" form: [key, label, step]
+// Fields shown in the admin "Safety limits" box: [key, label]
 const LIMIT_FIELDS = [
-  ["phmin", "pH min", 0.1],
-  ["phmax", "pH max", 0.1],
-  ["tds",   "TDS max (ppm)", 1],
-  ["ntu",   "Turbidity max (NTU)", 0.1],
-  ["temp",  "Temp max (°C)", 1],
+  ["phmin", "pH min"],
+  ["phmax", "pH max"],
+  ["tds",   "TDS max (ppm)"],
+  ["ntu",   "Turbidity max (NTU)"],
+  ["temp",  "Temp max (°C)"],
 ];
 
 // Water status levels: 0 = Good, 1 = Watch (near a limit), 2 = Bad (outside a limit)
@@ -428,7 +430,8 @@ async function logout() {
 }
 
 // ===================== Data =====================
-const getLimits = () => ({ ...DEFAULT_LIMITS, ...data.limits });
+// Safety limits are STATIC: always the fixed values above, never overridden by the server.
+const getLimits = () => ({ ...DEFAULT_LIMITS });
 const getReadings = () => data.readings; // newest first
 const isAdmin = () => currentUser?.role === "admin";
 
@@ -565,7 +568,7 @@ function updateStatusPill() {
   const s = dataStatus();
   const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   pill.dataset.state = s.state;
-  const tip = `Online as soon as the device sends data. Offline after ${Math.round(link.timeoutMs / 1000)} s of silence of silence.`;
+  const tip = `Online as soon as the device sends data. Offline after ${Math.round(link.timeoutMs / 1000)} s of silence.`;
   if (pill.title !== tip) pill.title = tip;
   pill.style.visibility = s.state === "pending" ? "hidden" : ""; // keeps its space so nothing jumps
   pill.style.setProperty("--c", s.color);
@@ -894,7 +897,7 @@ const PAGES = {
 
   profile() {
     const access = isAdmin()
-      ? "Admin: you can see all pages, change the safety limits, add or clear readings and manage accounts."
+      ? "Admin: you can see all pages and safety limits, clear readings and manage accounts."
       : "User: you can see the water status, quantity, quality, history and alerts.";
     return `<div class="grid2 fill">
       ${card("Profile Settings", `
@@ -913,8 +916,10 @@ const PAGES = {
 
   admin() {
     const limits = getLimits();
-    const limitInputs = LIMIT_FIELDS.map(([key, label, step]) =>
-      `<label>${label}<input id="limit-${key}" type="number" step="${step}" value="${limits[key]}"></label>`).join("");
+
+    // STATIC safety limits: plain values, no inputs, no Save button
+    const limitBoxes = LIMIT_FIELDS.map(([key, label]) =>
+      `<div class="stat"><span>${label}</span><b>${limits[key]}</b></div>`).join("");
 
     const accountRows = data.users.map((u) => `<tr>
       <td>${escapeHtml(u.name)}</td><td>${escapeHtml(u.email)}</td><td>${u.role}</td>
@@ -923,9 +928,10 @@ const PAGES = {
         : `<button class="secondary" data-action="deleteUser" data-email="${escapeHtml(u.email)}">Delete</button>`}</td>
     </tr>`).join("");
 
-    return `<div class="grid2 fill">
-      ${card("Safety limits", `<div class="fields">${limitInputs}</div><div><button data-action="saveLimits">Save limits</button></div>`)}
-      ${card("Accounts", `<div class="scroll"><table>
+    return `<div class="grid2" style="align-items:start">
+      ${card("Safety limits", `<div class="grid">${limitBoxes}</div>
+        <p class="muted" style="margin-bottom:0">Fixed values. They can't be changed from the app.</p>`)}
+      ${card("Accounts", `<div class="scroll" style="max-height:360px"><table>
           <tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr>${accountRows}
         </table></div>`)}
     </div>`;
@@ -991,13 +997,6 @@ async function saveProfile() {
   }
 }
 
-const saveLimits = () => attempt(async () => {
-  const limits = Object.fromEntries(LIMIT_FIELDS.map(([key]) => [key, +$("limit-" + key).value]));
-  await api("/limits", "PUT", limits);
-  await refreshData();
-  render();
-});
-
 const clearReadings = () => attempt(async () => {
   if (!confirm("Delete all readings?")) return;
   await api("/readings", "DELETE");
@@ -1015,9 +1014,8 @@ const deleteUser = (email) => attempt(async () => {
 // Actions anyone logged in can use (the server checks permissions again - this is just for the UI)
 const USER_ACTIONS = { logout, saveProfile };
 
-// Actions only admins can use
+// Actions only admins can use (no saveLimits: safety limits are fixed)
 const ADMIN_ACTIONS = {
-  saveLimits,
   clearReadings,
   deleteUser: (button) => deleteUser(button.dataset.email),
 };

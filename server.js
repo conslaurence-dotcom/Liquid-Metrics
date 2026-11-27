@@ -612,7 +612,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\nWater Monitor is running: open  http://localhost:${PORT}\n`);
+  console.log(`\nWater Monitor is running: open  https://liquid-metrics.onrender.com${PORT}\n`);
   if (ADMIN_MODE === "email") console.log(`[info] Admin sign-up: a 6-digit code is emailed from ${GMAIL_USER}.`);
   else if (ADMIN_MODE === "secret") console.log("[info] Admin sign-up: needs ADMIN_SECRET.");
   else console.log("[info] No Gmail or ADMIN_SECRET set: the first account you create becomes the admin.");
